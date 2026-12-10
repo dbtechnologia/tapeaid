@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TapeAID</title>
+<meta name="claude:search" content="TapeAID é um modem de dados no navegador que grava arquivos em fitas cassete (K7) como áudio e em fitas VHS como vídeo, e depois lê esses dados de volta. O usuário escolhe arquivos, perfil de velocidade e compressão, toca o sinal para o gravador e mais tarde decodifica a gravação. Visual de tape deck dos anos 70: laterais de madeira, painel de alumínio escovado, VU meters com ponteiro e teclas de piano. Lembra os antigos backups em fita de microcomputadores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Barlow:wght@400;600&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: caloroso, mecânico, confiante — um aparelho de som de 1975 ao seu dispor
+   IDEA: o tape deck de prateleira, com gabinete de nogueira e frontal de alumínio
+   PICTURE: janela da fita com carretéis girando entre dois VU meters de ponteiro, teclas de piano embaixo
+   COLOUR/TYPE: nogueira, alumínio, creme de mostrador, laranja e mostarda, vermelho REC; Righteous + Barlow
+   LAYOUT: gabinete único; topo com medidores, fileira de teclas de função, painéis do modo escolhido */
+:root{color-scheme:light dark;--bg:light-dark(#e9dcc6,#160d08);--wood1:#6b3d22;--wood2:#3e2213;--alu:light-dark(#d8d4cb,#2c2926);--alu2:light-dark(#bdb7ab,#1f1d1b);--ink:light-dark(#241811,#efe6d8);--mute:light-dark(#5e4f42,#b3a594);--line:light-dark(#a69f92,#4a443e);--well:light-dark(#efebe3,#211e1b);--or:#e0702a;--mu:#d6a41f;--rec:#cf3426;--cream:#f4e6bd;--glass:#1b120c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{font-size:clamp(8px,.62vw + .62vh + 2px,16px)}
+@media(min-width:1900px) and (min-height:900px){html{font-size:19px}}@media(min-width:2500px) and (min-height:1300px){html{font-size:25px}}@media(min-width:3500px) and (min-height:1900px){html{font-size:33px}}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Righteous,sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0 0 .5em}
+button,select,input{font:inherit;color:inherit}
+.eng{font:700 .78rem/1.2 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.deck{max-width:96rem;margin:clamp(0px,2vw,2.5rem) auto;padding:0 clamp(.5rem,2.2vw,2.2rem);background:repeating-linear-gradient(90deg,#0000 0 3px,#0001 3px 4px),repeating-linear-gradient(0deg,var(--wood1) 0 7px,#5e341c 7px 11px,var(--wood2) 11px 13px,#6f4126 13px 22px);border-radius:clamp(0px,1vw,1rem);box-shadow:0 1.5rem 3rem #0006}
+.face{background:repeating-linear-gradient(90deg,#fff1 0 1px,#0000 1px 3px),linear-gradient(180deg,var(--alu),var(--alu2));border-inline:2px solid #0004;padding:clamp(.5rem,2vw,2rem)}
+@media(max-width:480px){.deck{padding:0 .35rem;border-radius:0;margin:0}}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:end;border-bottom:2px solid var(--line);padding-bottom:.6rem}
+.logo{font:clamp(1.8rem,4.6vw,3.4rem)/1 Righteous,sans-serif;margin:0;color:var(--ink)}
+.logo b{font-weight:400;background:linear-gradient(90deg,var(--rec),var(--or) 45%,var(--mu));-webkit-background-clip:text;background-clip:text;color:transparent}
+.head p{margin:.3rem 0 0;color:var(--mute);max-width:58ch}
+.stripes{display:flex;gap:.25rem;align-self:center}.stripes i{width:.55rem;height:3.2rem;border-radius:.3rem;background:var(--rec)}.stripes i:nth-child(2){background:var(--or)}.stripes i:nth-child(3){background:var(--mu)}
+.pwr{display:flex;align-items:center;gap:.45rem}.led{width:.8rem;height:.8rem;border-radius:50%;background:#5a1a12;box-shadow:inset 0 1px 2px #000}.spin~* .led,.led.on{background:#ff4a32;box-shadow:0 0 .6rem #ff4a32}
+@media(max-width:520px){.stripes{display:none}.head{grid-template-columns:1fr}}
+</style>
+<div class="deck"><div class="face">
+<header class="head">
+ <div><h1 class="logo">Tape<b>AID</b></h1><p>Backup de dados em fitas K7 e VHS, direto do navegador.</p></div>
+ <div class="pwr"><span class="eng">Sinal</span><span class="led" id="led"></span><div class="stripes" aria-hidden="true"><i></i><i></i><i></i></div></div>
+</header>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:clamp(.5rem,1.8vw,1.8rem);align-items:center;padding:clamp(.6rem,2vw,1.6rem) 0}
+.meter{position:relative;aspect-ratio:3/2;background:radial-gradient(120% 90% at 50% 100%,#fff6d6,var(--cream) 55%,#e0cd96);border-radius:.5rem;border:.35rem solid #1d1611;box-shadow:inset 0 0 1.2rem #b8913f88,0 .3rem .6rem #0005;overflow:hidden}
+.meter svg{position:absolute;inset:0;width:100%;height:100%}
+.meter i{position:absolute;left:50%;bottom:-8%;width:2px;height:88%;background:#1d1611;transform-origin:50% 100%;transform:rotate(calc(-48deg + var(--v,0) * .96deg));transition:transform .12s cubic-bezier(.3,1.6,.5,1)}
+.meter b{position:absolute;left:50%;bottom:-1.2rem;width:2.6rem;height:2.6rem;margin-left:-1.3rem;border-radius:50%;background:#1d1611}
+.window{position:relative;background:var(--glass);border-radius:.7rem;padding:clamp(.3rem,1vw,.8rem);box-shadow:inset 0 .3rem 1rem #000}
+.cass{width:100%;display:block}
+.reel{transform-box:fill-box;transform-origin:center}.spin .reel{animation:sp 1.6s linear infinite}
+@keyframes sp{to{transform:rotate(-360deg)}}
+.mlab{text-align:center;margin-top:.3rem}
+@media(max-width:700px){.top{grid-template-columns:1fr 1fr}.window{grid-column:1/-1;order:-1}}
+@media(max-height:330px){.top{grid-template-columns:1fr 1fr 1fr;padding:.3rem 0}.window{grid-column:auto;order:0}.mlab{display:none}}
+@media(max-height:200px){.top{display:none}}
+</style>
+<section class="top" aria-label="Medidores">
+ <div><div class="meter"><svg viewBox="0 0 150 100" aria-hidden="true"><path d="M20 72A62 62 0 0 1 130 72" fill="none" stroke="#1d1611" stroke-width="1.2"/><path d="M104 46A62 62 0 0 1 130 72" fill="none" stroke="#cf3426" stroke-width="5"/><g font-family="Barlow Condensed" font-size="8" fill="#1d1611" text-anchor="middle"><text x="22" y="62">-20</text><text x="44" y="40">-10</text><text x="75" y="30">-3</text><text x="102" y="38">0</text><text x="126" y="58" fill="#cf3426">+3</text><text x="75" y="60" font-size="11" font-family="Righteous">VU</text></g></svg><i class="needle" data-vu="E"></i><b></b></div><div class="mlab eng">Gravação</div></div>
+ <div class="window"><svg class="cass" id="cass" viewBox="0 0 320 200" role="img" aria-label="Fita cassete no compartimento">
+  <rect x="6" y="10" width="308" height="180" rx="12" fill="#2a2420"/><rect x="6" y="10" width="308" height="180" rx="12" fill="none" stroke="#4a3e35" stroke-width="3"/>
+  <rect x="26" y="28" width="268" height="100" rx="6" fill="#f2e6c9"/>
+  <rect x="26" y="44" width="268" height="9" fill="#cf3426"/><rect x="26" y="53" width="268" height="9" fill="#e0702a"/><rect x="26" y="62" width="268" height="9" fill="#d6a41f"/>
+  <text x="38" y="40" font-family="Righteous" font-size="12" fill="#241811">TapeAID · DATA C90</text>
+  <rect x="84" y="76" width="152" height="46" rx="23" fill="#1b120c"/><rect x="134" y="84" width="52" height="30" fill="#5a3a24"/>
+  <g class="reel"><circle cx="110" cy="99" r="19" fill="#ebe0cc"/><circle cx="110" cy="99" r="7" fill="#1b120c"/><path d="M110 82v7M110 109v7M93 99h7M120 99h7" stroke="#1b120c" stroke-width="4"/></g>
+  <g class="reel"><circle cx="210" cy="99" r="19" fill="#ebe0cc"/><circle cx="210" cy="99" r="7" fill="#1b120c"/><path d="M210 82v7M210 109v7M193 99h7M220 99h7" stroke="#1b120c" stroke-width="4"/></g>
+  <path d="M70 190l16-46h148l16 46z" fill="#1f1a17"/><circle cx="108" cy="172" r="6" fill="#0e0a08"/><circle cx="212" cy="172" r="6" fill="#0e0a08"/>
+ </svg></div>
+ <div><div class="meter"><svg viewBox="0 0 150 100" aria-hidden="true"><path d="M20 72A62 62 0 0 1 130 72" fill="none" stroke="#1d1611" stroke-width="1.2"/><path d="M104 46A62 62 0 0 1 130 72" fill="none" stroke="#cf3426" stroke-width="5"/><g font-family="Barlow Condensed" font-size="8" fill="#1d1611" text-anchor="middle"><text x="22" y="62">0</text><text x="44" y="40">25</text><text x="75" y="30">50</text><text x="102" y="38">75</text><text x="126" y="58" fill="#cf3426">100</text><text x="75" y="60" font-size="11" font-family="Righteous">%</text></g></svg><i class="needle" data-vu="D"></i><b></b></div><div class="mlab eng">Leitura</div></div>
+</section>
+
+<style>
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;background:#151010;padding:.35rem;border-radius:.5rem;box-shadow:inset 0 .25rem .6rem #000}
+.keys button{position:relative;border:0;cursor:pointer;min-height:clamp(2.75rem,9vh,5.2rem);padding:.5rem .4rem .8rem;border-radius:.25rem .25rem .6rem .6rem;background:linear-gradient(180deg,#f5f1e8,#cfc8ba 85%,#9d968a);color:#241811;box-shadow:0 .45rem 0 #6c665c,0 .6rem .5rem #0008;transform:translateY(-.3rem);transition:transform .08s,box-shadow .08s;display:grid;place-items:center;gap:.15rem;text-align:center}
+.keys button span{font:clamp(1rem,2.2vw,1.6rem)/1 Righteous,sans-serif}
+.keys button small{font:700 .72rem/1.1 "Barlow Condensed";text-transform:uppercase;letter-spacing:.06em;color:#5e4f42}
+.keys button[aria-selected=true]{transform:translateY(.1rem);box-shadow:0 .05rem 0 #6c665c,inset 0 .2rem .4rem #0004;background:linear-gradient(180deg,#e9e1cf,#c4bba9)}
+.keys button::before{content:"";position:absolute;top:.45rem;left:50%;width:1.6rem;height:.3rem;margin-left:-.8rem;border-radius:.2rem;background:#9d968a}
+.keys button[data-v=gravar]::before{background:var(--rec)}.keys button[data-v=ler]::before{background:#2f9b52}.keys button[data-v=cap]::before{background:var(--mu)}.keys button[data-v=ajuda]::before{background:var(--or)}
+.keys button[aria-selected=true]::before{box-shadow:0 0 .5rem currentColor}
+@media(max-width:340px),(max-height:200px){.keys button small{display:none}.keys button{min-height:2.5rem;padding:.4rem .2rem}}
+</style>
+<nav class="keys" role="tablist" aria-label="Funções">
+ <button role="tab" aria-selected="true" data-v="gravar"><span>Gravar</span><small>Rec · Codificar</small></button>
+ <button role="tab" aria-selected="false" data-v="ler"><span>Ler</span><small>Play · Decodificar</small></button>
+ <button role="tab" aria-selected="false" data-v="cap"><span>Fitas</span><small>Capacidade</small></button>
+ <button role="tab" aria-selected="false" data-v="ajuda"><span>Manual</span><small>Como usar</small></button>
+</nav>
+
+<style>
+main{padding-top:clamp(.7rem,2vw,1.8rem)}
+.view{display:none}.view.on{display:block;animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(.4rem)}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(.5rem,1.8vw,1.8rem)}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--well);border:1px solid var(--line);border-radius:.6rem;padding:clamp(.6rem,1.8vw,1.5rem);box-shadow:inset 0 1px 0 #fff3,0 .15rem .4rem #0002;container-type:inline-size}
+.card h2{font-size:clamp(1.25rem,2.4vw,1.9rem);display:flex;align-items:center;gap:.5rem}
+.card h2 em{font-style:normal;display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:var(--or);color:#fff;font-size:.65em}
+label{display:block;margin:.8rem 0 .3rem}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.35rem}
+.seg button{border:1px solid var(--line);background:linear-gradient(180deg,#fff2,#0001);border-radius:.45rem;padding:.55rem .75rem;cursor:pointer;min-height:2.9rem;text-align:start;display:flex;align-items:center;gap:.6rem}
+.seg button::before{content:"";flex:none;width:.75rem;height:.75rem;border-radius:50%;background:#5a1a12;box-shadow:inset 0 1px 2px #000}
+.seg button small{display:block;color:var(--mute);font-size:.8rem}
+.seg button[aria-pressed=true]{border-color:var(--or);box-shadow:inset 0 0 0 2px var(--or)}
+.seg button[aria-pressed=true]::before{background:#ff6a2e;box-shadow:0 0 .5rem #ff6a2e}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:0 .9rem}
+select,input[type=number],input[type=text]{width:100%;min-height:2.9rem;border:1px solid var(--line);border-radius:.45rem;background:var(--bg);padding:.4rem .7rem;font-size:max(1rem,16px)}
+select:disabled{opacity:.5}
+.drop{border:2px dashed var(--line);border-radius:.6rem;padding:clamp(.8rem,3cqi,1.6rem);text-align:center;cursor:pointer;color:var(--mute);background:repeating-linear-gradient(45deg,#0000 0 10px,#0000000a 10px 20px)}
+.drop strong{display:block;color:var(--ink);font:1.2rem Righteous,sans-serif}
+.drop.hot{border-color:var(--or);color:var(--ink)}.drop input{display:none}
+.btns{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1rem}
+.b{flex:1 1 auto;border:0;border-radius:.45rem;padding:.65rem 1.1rem;min-height:2.9rem;cursor:pointer;font:600 1rem Barlow;background:linear-gradient(180deg,#4b423b,#2a231e);color:#f4ead8;box-shadow:0 .25rem 0 #0008;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
+.b:active{transform:translateY(.15rem);box-shadow:0 .1rem 0 #0008}
+.b.rec{background:linear-gradient(180deg,#e2493a,#a8261b)}.b.cy{background:linear-gradient(180deg,#ee8a45,#c25a1c);color:#1b0e05}.b.gh{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.b:disabled{opacity:.4;cursor:not-allowed}
+.lcd{background:linear-gradient(180deg,#2a1610,#160b07);color:#ff8a4c;text-shadow:0 0 .4rem #ff6a2e88;border-radius:.45rem;padding:.75rem 1rem;font:500 1.05rem/1.45 "Barlow Condensed",monospace;margin-top:1rem;overflow-wrap:anywhere;box-shadow:inset 0 .2rem .6rem #000}
+.lcd b{color:#ffd3a8}
+.vu{display:none}
+.log{max-height:12rem;overflow:auto;font-size:.85rem;color:var(--mute);margin-top:.6rem;white-space:pre-wrap}
+canvas.scr{width:100%;aspect-ratio:4/3;background:#000;border-radius:.5rem;display:block;margin-top:.8rem;border:.3rem solid #1d1611}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:.5rem}
+.stat{background:var(--glass);color:var(--cream);border-radius:.45rem;padding:.55rem .7rem}.stat b{display:block;font:clamp(1.15rem,6cqi,2rem)/1.1 Righteous;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat span{color:#c9b58a;font-size:.8rem}
+table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{padding:.5rem;border-bottom:1px solid var(--line);text-align:left}th{font:700 .8rem "Barlow Condensed";text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr:hover td{background:#e0702a14}
+.scroll{overflow-x:auto}
+.note{font-size:.9rem;color:var(--mute)}
+.card ul{padding-left:1.1rem}.card li{margin:.3rem 0}
+video{display:none}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;margin-top:clamp(.8rem,2vw,1.8rem);padding-top:.6rem;border-top:2px solid var(--line)}
+@media(max-height:200px){.head p,footer{display:none}}
+</style>
+<main>
+<!-- GRAVAR -->
+<section class="view on" id="gravar">
+ <div class="grid">
+  <div class="card">
+   <h2><em>1</em>Fonte</h2>
+   <div class="drop" id="dropE" tabindex="0" role="button"><input type="file" id="fileE" multiple><strong>Escolher arquivos</strong>toque ou solte aqui<br><small id="fileEInfo">Nenhum arquivo selecionado</small></div>
+   <label class="eng">Mídia de destino</label>
+   <div class="seg" id="mediaE"><button aria-pressed="true" data-m="k7"><span>Fita K7<small>Sinal de áudio</small></span></button><button aria-pressed="false" data-m="vhs"><span>Fita VHS<small>Sinal de vídeo</small></span></button></div>
+   <div class="ctl">
+    <div><label class="eng" for="profE">Perfil de modulação</label><select id="profE"></select></div>
+    <div><label class="eng" for="compE">Compressão</label><select id="compE"><option value="auto">Automática (a menor)</option><option value="1">Deflate</option><option value="2">Gzip</option><option value="0">Nenhuma</option></select></div>
+    <div><label class="eng" for="redE">Redundância</label><select id="redE"><option value="1">1× — máximo espaço</option><option value="2" selected>2× — recomendada</option><option value="3">3× — fitas gastas</option></select></div>
+   </div>
+   <div class="btns"><button class="b cy" id="encBtn" disabled>Preparar sinal</button></div>
+  </div>
+  <div class="card">
+   <h2><em>2</em>Transporte</h2>
+   <div class="row" id="encStats"><div class="stat"><b>—</b><span>Tamanho original</span></div><div class="stat"><b>—</b><span>Após compressão</span></div><div class="stat"><b>—</b><span>Duração na fita</span></div></div>
+   <div id="audOut" hidden>
+    <p class="note">Saída de fone → LINE IN do deck. Volume do sistema em ~80%, Dolby desligado. Aperte REC no deck, depois Tocar.</p>
+    <div class="btns"><button class="b rec" id="playA">● Tocar para gravar</button><button class="b gh" id="stopA">■ Parar</button><a class="b gh" id="dlA" download>Baixar WAV</a></div>
+   </div>
+   <div id="vidOut" hidden>
+    <p class="note">Saída de vídeo (HDMI → conversor RCA) → entrada do videocassete. Aperte REC, depois Transmitir em tela cheia.</p>
+    <canvas class="scr" id="vcanE" width="640" height="480"></canvas>
+    <div class="btns"><button class="b rec" id="playV">● Transmitir</button><button class="b gh" id="fsV">Tela cheia</button><button class="b gh" id="stopV">■ Parar</button><a class="b gh" id="dlV" download hidden>Baixar WebM</a></div>
+   </div>
+   <div class="lcd" id="lcdE">PRONTO · escolha os arquivos</div>
+   <div class="vu"><i id="vuE"></i></div>
+  </div>
+ </div>
+</section>
+
+<!-- LER -->
+<section class="view" id="ler">
+ <div class="grid">
+  <div class="card">
+   <h2><em>1</em>Entrada</h2>
+   <div class="seg" id="mediaD"><button aria-pressed="true" data-m="k7"><span>Fita K7<small>Áudio</small></span></button><button aria-pressed="false" data-m="vhs"><span>Fita VHS<small>Vídeo</small></span></button></div>
+   <label class="eng">Gravação digitalizada (WAV, MP3, MP4, WebM)</label>
+   <div class="drop" id="dropD" tabindex="0" role="button"><input type="file" id="fileD" accept="audio/*,video/*,.wav,.mp3,.ogg,.webm,.mp4"><strong>Soltar gravação</strong>ou toque para escolher</div>
+   <label class="eng">Ou direto do aparelho</label>
+   <div class="btns" style="margin-top:0"><button class="b rec" id="liveD">● Capturar ao vivo</button><button class="b gh" id="stopD">■ Parar e decodificar</button></div>
+   <label class="eng" for="profD">Perfil K7 (o VHS é detectado sozinho)</label><select id="profD"></select>
+  </div>
+  <div class="card">
+   <h2><em>2</em>Resultado</h2>
+   <canvas class="scr" id="vcanD" width="640" height="480" hidden></canvas><video id="vidD" playsinline muted></video>
+   <div class="lcd" id="lcdD">AGUARDANDO SINAL</div>
+   <div class="vu"><i id="vuD"></i></div>
+   <div class="btns" id="outD"></div>
+   <div class="log" id="logD"></div>
+  </div>
+ </div>
+</section>
+
+<!-- CAPACIDADE -->
+<section class="view" id="cap">
+ <div class="card">
+  <h2>Quanto cabe em cada fita</h2>
+  <div class="ctl"><div><label class="eng" for="ratio">Compressão esperada</label><select id="ratio"><option value="1">1:1 (fotos, vídeos, zip)</option><option value="2" selected>2:1 (documentos mistos)</option><option value="4">4:1 (texto, planilhas, código)</option></select></div><div><label class="eng" for="redC">Redundância</label><select id="redC"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option></select></div></div>
+  <div class="scroll" style="margin-top:1rem"><table id="capT"></table></div>
+  <p class="note">Estimativas com protocolo, cabeçalhos e abertura descontados. K7 conta os dois lados.</p>
+ </div>
+</section>
+
+<!-- AJUDA -->
+<section class="view" id="ajuda">
+ <div class="grid">
+  <div class="card"><h2>Como funciona</h2>
+   <p><b>Contêiner.</b> Os arquivos são agrupados, compactados (Deflate ou Gzip, fica o menor) e recebem cabeçalho com nomes, tamanhos e CRC-32 do conteúdo original.</p>
+   <p><b>Blocos.</b> O fluxo vira pacotes numerados, cada um com sincronismo e CRC próprio. Com redundância 2× ou 3× o fluxo se repete, e na leitura vale a primeira cópia íntegra de cada bloco.</p>
+   <p><b>K7.</b> M-FSK de fase contínua com tons ortogonais. Portadora de abertura e padrão de sincronismo marcam o início; o leitor usa Goertzel, acompanha a variação de velocidade e testa velocidades de ±3%.</p>
+   <p><b>VHS.</b> Cada quadro é uma grade de células em 2 ou 4 tons de cinza, com linha de calibração de brilho. Cada quadro é repetido para resistir ao entrelaçamento e ao ruído.</p></div>
+  <div class="card"><h2>Dicas de gravação</h2>
+   <ul>
+    <li>K7: fitas Tipo I/II limpas, Dolby e redução de ruído desligados.</li>
+    <li>Ajuste o nível para o VU do deck ficar perto de 0 dB, sem saturar.</li>
+    <li>Na leitura, desligue realces de graves e agudos.</li>
+    <li>VHS: grave em SP; em LP/EP use o perfil Robusto.</li>
+    <li>Para ler VHS, use placa de captura USB: o navegador a vê como câmera.</li>
+    <li>Perfil Hi-Fi: só em decks de boa qualidade ou na trilha Hi-Fi do videocassete.</li>
+    <li>Sempre teste: grave, leia de volta e confira "CRC-32 verificado".</li>
+   </ul></div>
+ </div>
+</section>
+</main>
+<footer><span class="eng">TapeAID · Data Deck</span><span class="eng">K7 300–4000 bps · VHS até ≈17 KB/s</span></footer>
+</div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const fmtB=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
+const fmtT=s=>{s=Math.ceil(s);const h=s/3600|0,m=(s%3600)/60|0,x=s%60;return(h?h+'h ':'')+(h||m?m+'min ':'')+x+'s'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ---------- Perfis ---------- */
+const AP=[ // áudio: M tons, baud, f0, espaçamento
+ {id:'seg',n:'Seguro — 2-FSK 300 bd (300 bps)',M:2,baud:300,f0:1200,df:1200},
+ {id:'pad',n:'Padrão — 4-FSK 600 bd (1200 bps)',M:4,baud:600,f0:1200,df:1200},
+ {id:'rap',n:'Rápido — 8-FSK 1000 bd (3000 bps)',M:8,baud:1000,f0:1000,df:1000},
+ {id:'hif',n:'Hi-Fi — 16-FSK 1000 bd (4000 bps)',M:16,baud:1000,f0:1000,df:1000}];
+const VP=[ // vídeo: colunas, linhas, bits/célula, repetição de quadros
+ {id:0,n:'Robusto — 32×24, 1 bit, 3× (≈0,9 KB/s)',c:32,r:24,b:1,rep:3},
+ {id:1,n:'Padrão — 64×48, 1 bit, 2× (≈5,6 KB/s)',c:64,r:48,b:1,rep:2},
+ {id:2,n:'Denso — 80×60, 2 bits, 2× (≈17 KB/s)',c:80,r:60,b:2,rep:2}];
+const FPS=30,SR=44100,PKT=96;
+const bps=p=>p.baud*Math.log2(p.M);
+const vBytes=p=>(p.c*(p.r-1)*p.b>>3)-15;
+const vRate=p=>vBytes(p)*FPS/p.rep;
+
+/* ---------- CRC ---------- */
+const CT=new Uint32Array(256).map((_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c});
+const crc32=(a,s=0,e=a.length)=>{let c=~0;for(let i=s;i<e;i++)c=CT[(c^a[i])&255]^(c>>>8);return~c>>>0};
+
+/* ---------- Contêiner ---------- */
+async function zip(data,m){if(m==0)return data;const cs=new CompressionStream(m==1?'deflate-raw':'gzip');return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(cs)).arrayBuffer())}
+async function unzip(data,m){if(m==0)return data;const ds=new DecompressionStream(m==1?'deflate-raw':'gzip');return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer())}
+async function pack(files,mode){
+ // arquivo interno: [n u16] ([nameLen u16][name][size u32][bytes])...
+ const te=new TextEncoder(),parts=[];let tot=2;
+ for(const f of files){const nm=te.encode(f.name),b=new Uint8Array(await f.arrayBuffer());parts.push([nm,b]);tot+=6+nm.length+b.length}
+ const raw=new Uint8Array(tot),dv=new DataView(raw.buffer);let o=2;dv.setUint16(0,parts.length);
+ for(const[nm,b]of parts){dv.setUint16(o,nm.length);raw.set(nm,o+2);o+=2+nm.length;dv.setUint32(o,b.length);raw.set(b,o+4);o+=4+b.length}
+ let best=raw,m=0;
+ for(const t of mode=='auto'?[1,2]:mode=='0'?[]:[+mode]){const z=await zip(raw,t);if(z.length<best.length){best=z;m=t}}
+ const out=new Uint8Array(14+best.length),od=new DataView(out.buffer);
+ out.set([84,65,73,68],0);out[4]=1;out[5]=m;od.setUint32(6,raw.length);od.setUint32(10,crc32(raw));out.set(best,14);
+ return{stream:out,raw:raw.length,comp:best.length,m}}
+async function unpack(s){
+ if(s[0]!=84||s[1]!=65||s[2]!=73||s[3]!=68)throw Error('cabeçalho TAID ausente');
+ const d=new DataView(s.buffer,s.byteOffset),raw=await unzip(s.subarray(14),s[5]);
+ if(raw.length!=d.getUint32(6)||crc32(raw)!=d.getUint32(10))throw Error('CRC-32 do conteúdo não confere');
+ const rv=new DataView(raw.buffer),n=rv.getUint16(0),td=new TextDecoder(),files=[];let o=2;
+ for(let i=0;i<n;i++){const l=rv.getUint16(o),name=td.decode(raw.subarray(o+2,o+2+l));o+=2+l;const sz=rv.getUint32(o);files.push({name,data:raw.slice(o+4,o+4+sz)});o+=4+sz}
+ return files}
+function packets(stream,size){ // [A5 5A][idx u16][tot u16][len u8][dados][crc u16]
+ const tot=Math.ceil(stream.length/size),out=[];
+ for(let i=0;i<tot;i++){const d=stream.subarray(i*size,(i+1)*size),p=new Uint8Array(9+d.length),v=new DataView(p.buffer);
+  p[0]=0xA5;p[1]=0x5A;v.setUint16(2,i);v.setUint16(4,tot);p[6]=d.length;p.set(d,7);v.setUint16(7+d.length,crc32(p,2,7+d.length)&0xffff);out.push(p)}
+ return out}
+function assemble(map,tot){const parts=[];for(let i=0;i<tot;i++)parts.push(map.get(i));const n=parts.reduce((a,b)=>a+b.length,0),o=new Uint8Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length}return o}
+
+/* ---------- Modem de áudio ---------- */
+function audioEncode(stream,p,red){
+ const pk=packets(stream,PKT);let bytes=[];for(let r=0;r<red;r++)for(const x of pk)bytes.push(...x);
+ const bits=Math.log2(p.M),syms=[];
+ let acc=0,n=0;for(const b of bytes){acc=(acc<<8)|b;n+=8;while(n>=bits){n-=bits;syms.push((acc>>n)&(p.M-1))}acc&=(1<<n)-1}
+ if(n)syms.push((acc<<(bits-n))&(p.M-1));
+ const spb=SR/p.baud,lead=Math.round(.8*p.baud),sync=[];for(let i=0;i<8;i++)sync.push(i&1?0:p.M-1);
+ const all=[...Array(lead).fill(0),...sync,...syms,...Array(Math.round(.2*p.baud)).fill(0)];
+ const N=Math.round(all.length*spb),out=new Float32Array(N);let ph=0;
+ for(let i=0;i<N;i++){const f=p.f0+all[Math.min(all.length-1,i/spb|0)]*p.df;ph+=2*Math.PI*f/SR;out[i]=.8*Math.sin(ph)}
+ for(let i=0;i<400&&i<N;i++){out[i]*=i/400;out[N-1-i]*=i/400}
+ return out}
+function wav(f){const b=new ArrayBuffer(44+f.length*2),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+ w(0,'RIFF');v.setUint32(4,36+f.length*2,1);w(8,'WAVEfmt ');v.setUint32(16,16,1);v.setUint16(20,1,1);v.setUint16(22,1,1);v.setUint32(24,SR,1);v.setUint32(28,SR*2,1);v.setUint16(32,2,1);v.setUint16(34,16,1);w(36,'data');v.setUint32(40,f.length*2,1);
+ for(let i=0;i<f.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,1);return new Blob([b],{type:'audio/wav'})}
+function audioDecode(x,sr,p,log,sp=1){
+ const spb=sr/(p.baud*sp),N=Math.floor(spb*.9),co=[];for(let k=0;k<p.M;k++)co.push(2*Math.cos(2*Math.PI*(p.f0+k*p.df)*sp/sr));
+ const E=(st,k)=>{st=Math.round(st);if(st<0||st+N>x.length)return 0;let a=0,b=0,c=co[k];for(let i=st;i<st+N;i++){const t=x[i]+c*a-b;b=a;a=t}return a*a+b*b-c*a*b};
+ const sym=st=>{let bi=0,bv=-1,tot=0;for(let k=0;k<p.M;k++){const e=E(st,k);tot+=e;if(e>bv){bv=e;bi=k}}return[bi,tot?bv/tot:0]};
+ const step=spb/4,need=Math.round(.3*p.baud*4);let run=0,pos=-1;
+ for(let s=0;s+spb<x.length;s+=step){const[k,q]=sym(s);if(k==0&&q>.35)run++;else{if(run>need&&k==p.M-1){pos=s;break}run=0}}
+ if(pos<0)throw Error('portadora de abertura não encontrada — confira o perfil e o volume');
+ let best=-1,bo=pos;for(let o=pos-spb;o<=pos+spb;o+=spb/16){let sc=0;for(let i=0;i<8;i++)sc+=E(o+(i+.05)*spb,i&1?0:p.M-1);if(sc>best){best=sc;bo=o}}
+ log('Sincronismo em '+(bo/sr).toFixed(2)+' s');
+ let t=bo+8*spb+.05*spb;const bits=Math.log2(p.M),per=8/bits,bytes=[];let acc=0,cnt=0,d=spb/6;
+ while(t+N<x.length){const a=sym(t-d),m=sym(t),c=sym(t+d),k=m[0];
+  t+=Math.max(-spb/12,Math.min(spb/12,(c[1]-a[1])*spb*2));
+  acc=((acc<<bits)|k)&0xffff;cnt+=bits;if(cnt>=8){cnt-=8;bytes.push((acc>>cnt)&255)}t+=spb}
+ return Uint8Array.from(bytes)}
+function scanPackets(b,map){let tot=0,ok=0,bad=0;
+ for(let i=0;i+9<b.length;i++){if(b[i]!=0xA5||b[i+1]!=0x5A)continue;const len=b[i+6];if(i+9+len>b.length)break;
+  const c=(b[i+7+len]<<8)|b[i+8+len];if((crc32(b,i+2,i+7+len)&0xffff)!=c){bad++;continue}
+  const idx=(b[i+2]<<8)|b[i+3];tot=(b[i+4]<<8)|b[i+5];if(!map.has(idx))map.set(idx,b.slice(i+7,i+7+len));ok++;i+=8+len}
+ return{tot,ok,bad}}
+
+/* ---------- Modem de vídeo ---------- */
+const LV={1:[20,235],2:[20,92,164,235]};
+function geo(W,H,p){const mx=W*.06,my=H*.07;return{x:mx,y:my,cw:(W-2*mx)/p.c,ch:(H-2*my)/p.r}}
+function drawFrame(ctx,p,bytes){
+ const W=ctx.canvas.width,H=ctx.canvas.height,g=geo(W,H,p),L=1<<p.b;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ const cell=(i,j,l)=>{const v=LV[p.b][l];ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.fillRect(g.x+i*g.cw,g.y+j*g.ch,Math.ceil(g.cw),Math.ceil(g.ch))};
+ for(let i=0;i<p.c;i++)cell(i,0,i%L);
+ let bit=0;for(let j=1;j<p.r;j++)for(let i=0;i<p.c;i++){let l=0;for(let k=0;k<p.b;k++){const by=bytes[bit>>3]||0;l=(l<<1)|((by>>(7-(bit&7)))&1);bit++}cell(i,j,l)}}
+function videoFrames(stream,p){const cap=vBytes(p),tot=Math.ceil(stream.length/cap),fr=[];
+ for(let i=0;i<tot;i++){const d=stream.subarray(i*cap,(i+1)*cap),f=new Uint8Array(cap+15),v=new DataView(f.buffer);
+  f[0]=0x7A;v.setUint32(1,i);v.setUint32(5,tot);v.setUint16(9,d.length);f.set(d,11);v.setUint32(11+d.length,crc32(f,0,11+d.length));fr.push(f)}
+ return fr}
+function readFrame(ctx,p){
+ const W=ctx.canvas.width,H=ctx.canvas.height,img=ctx.getImageData(0,0,W,H).data,g=geo(W,H,p),L=1<<p.b;
+ const lum=(i,j)=>{const cx=g.x+(i+.5)*g.cw|0,cy=g.y+(j+.5)*g.ch|0;let s=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const o=((cy+dy)*W+cx+dx)*4;s+=.299*img[o]+.587*img[o+1]+.114*img[o+2];n++}return s/n};
+ const m=Array(L).fill(0),c=Array(L).fill(0);for(let i=0;i<p.c;i++){m[i%L]+=lum(i,0);c[i%L]++}
+ const lv=m.map((v,i)=>v/c[i]);if(lv[L-1]-lv[0]<40)return null;
+ const out=new Uint8Array(p.c*(p.r-1)*p.b>>3);let bit=0;
+ for(let j=1;j<p.r;j++)for(let i=0;i<p.c;i++){const y=lum(i,j);let bi=0,bd=1e9;lv.forEach((v,k)=>{const dd=Math.abs(v-y);if(dd<bd){bd=dd;bi=k}});
+  for(let k=p.b-1;k>=0;k--){if((bi>>k)&1)out[bit>>3]|=1<<(7-(bit&7));bit++}}
+ if(out[0]!=0x7A)return null;const v=new DataView(out.buffer),len=v.getUint16(9);if(11+len+4>out.length)return null;
+ if(crc32(out,0,11+len)!=v.getUint32(11+len))return null;
+ return{idx:v.getUint32(1),tot:v.getUint32(5),data:out.slice(11,11+len)}}
+
+/* ---------- UI comum ---------- */
+document.querySelectorAll('.keys button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.keys button').forEach(x=>x.setAttribute('aria-selected',x==b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==b.dataset.v))});
+function seg(id,cb){const el=$(id);el.onclick=e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));cb(b.dataset.m)};return()=>el.querySelector('[aria-pressed=true]').dataset.m}
+function dropzone(z,inp,cb){z.onclick=()=>inp.click();z.onkeydown=e=>{if(e.key=='Enter'||e.key==' ')inp.click()};inp.onchange=()=>cb([...inp.files]);
+ z.ondragover=e=>{e.preventDefault();z.classList.add('hot')};z.ondragleave=()=>z.classList.remove('hot');z.ondrop=e=>{e.preventDefault();z.classList.remove('hot');cb([...e.dataTransfer.files])}}
+const spin=on=>{$('#cass').classList.toggle('spin',on);$('#led').classList.toggle('on',on)};
+const opts=(sel,list)=>sel.innerHTML=list.map((p,i)=>`<option value="${i}">${esc(p.n)}</option>`).join('');
+let ac;const actx=()=>ac||(ac=new (window.AudioContext||window.webkitAudioContext)());
+
+/* ---------- Gravar ---------- */
+let files=[],enc=null,src=null,vRun=null,rec=null;
+const mediaE=seg('#mediaE',m=>{opts($('#profE'),m=='k7'?AP:VP);$('#profE').value=m=='k7'?1:1;enc=null;show()});
+opts($('#profE'),AP);$('#profE').value=1;
+dropzone($('#dropE'),$('#fileE'),f=>{files=f;$('#fileEInfo').textContent=f.length?f.map(x=>x.name).join(', ')+' · '+fmtB(f.reduce((a,b)=>a+b.size,0)):'Nenhum arquivo';$('#encBtn').disabled=!f.length;enc=null;show()});
+['#profE','#compE','#redE'].forEach(s=>$(s).onchange=()=>{enc=null;show()});
+function show(){$('#audOut').hidden=!(enc&&enc.k=='k7');$('#vidOut').hidden=!(enc&&enc.k=='vhs')}
+const stat=(a,b,c)=>$('#encStats').innerHTML=[[a,'Tamanho original'],[b,'Após compressão'],[c,'Duração na fita']].map(([v,l])=>`<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+$('#encBtn').onclick=async()=>{
+ const k=mediaE(),red=+$('#redE').value;$('#lcdE').textContent='COMPACTANDO…';
+ try{const pk=await pack(files,$('#compE').value);
+  if(k=='k7'){const p=AP[$('#profE').value],sig=audioEncode(pk.stream,p,red);enc={k,sig,p};
+   const url=URL.createObjectURL(wav(sig));$('#dlA').href=url;$('#dlA').download='TapeAID-'+p.id+'.wav';stat(fmtB(pk.raw),fmtB(pk.stream.length),fmtT(sig.length/SR))}
+  else{const p=VP[$('#profE').value],fr=videoFrames(pk.stream,p);enc={k,fr,p,red};
+   stat(fmtB(pk.raw),fmtB(pk.stream.length),fmtT(2+fr.length*p.rep*red/FPS));drawFrame($('#vcanE').getContext('2d'),p,fr[0])}
+  $('#lcdE').innerHTML=`PRONTO · compressão <b>${['nenhuma','deflate','gzip'][pk.m]}</b> · ${Math.round(100-pk.stream.length/pk.raw*100)}% menor`;show()}
+ catch(e){$('#lcdE').textContent='ERRO: '+e.message}};
+$('#playA').onclick=()=>{if(!enc)return;const c=actx();c.resume();stopA();const b=c.createBuffer(1,enc.sig.length,SR);b.copyToChannel(enc.sig,0);
+ src=c.createBufferSource();src.buffer=b;const an=c.createAnalyser();src.connect(an);an.connect(c.destination);src.start();spin(true);
+ const t0=c.currentTime,dur=b.duration,buf=new Float32Array(256);
+ (function tick(){if(!src)return;an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v));$('#vuE').style.width=m*100+'%';
+  const t=c.currentTime-t0;$('#lcdE').innerHTML=`● REC <b>${fmtT(t)}</b> / ${fmtT(dur)}`;if(t<dur)requestAnimationFrame(tick)})();
+ src.onended=()=>{src=null;spin(false);$('#vuE').style.width=0;$('#lcdE').textContent='FIM · pare a gravação no deck'}};
+const stopA=()=>{if(src){src.onended=null;src.stop();src=null;spin(false);$('#vuE').style.width=0}};$('#stopA').onclick=stopA;
+$('#playV').onclick=()=>{if(!enc)return;stopV();const cv=$('#vcanE'),ctx=cv.getContext('2d'),{fr,p,red}=enc,seq=[];for(let r=0;r<red;r++)seq.push(...fr);
+ try{const st=cv.captureStream(FPS),ch=[];rec=new MediaRecorder(st,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm',videoBitsPerSecond:8e6});
+  rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{const a=$('#dlV');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='TapeAID-vhs.webm';a.hidden=false};rec.start()}catch(e){rec=null}
+ const t0=performance.now()+2000;spin(true);let last=-2;
+ vRun=()=>{const n=Math.floor((performance.now()-t0)/1000*FPS/p.rep);
+  if(n<0){if(last!=-1){ctx.fillStyle='#808080';ctx.fillRect(0,0,640,480);last=-1}}
+  else if(n>=seq.length){stopV();$('#lcdE').textContent='FIM · pare a gravação no VCR';return}
+  else if(n!=last){drawFrame(ctx,p,seq[n]);last=n;$('#lcdE').innerHTML=`● REC quadro <b>${n+1}</b> / ${seq.length}`;$('#vuE').style.width=(n+1)/seq.length*100+'%'}
+  vRun&&requestAnimationFrame(vRun)};requestAnimationFrame(vRun)};
+const stopV=()=>{vRun=null;spin(false);if(rec&&rec.state!='inactive')rec.stop();rec=null};$('#stopV').onclick=stopV;
+$('#fsV').onclick=()=>{const c=$('#vcanE');(c.requestFullscreen||c.webkitRequestFullscreen||(()=>{})).call(c)?.catch?.(()=>{})};
+
+/* ---------- Ler ---------- */
+opts($('#profD'),AP);$('#profD').value=1;
+const mediaD=seg('#mediaD',m=>{$('#vcanD').hidden=m!='vhs';$('#profD').disabled=m=='vhs'});
+const logD=s=>{$('#logD').textContent+=s+'\n';$('#logD').scrollTop=1e9};
+const lcdD=h=>$('#lcdD').innerHTML=h;
+let live=null;
+async function finish(map,tot){
+ if(!tot||map.size<tot){lcdD(`INCOMPLETO · ${map.size}/${tot||'?'} blocos íntegros`);logD('Faltam blocos. Tente ler de novo, ajustar volume, ou gravar com mais redundância.');return false}
+ try{const fs=await unpack(assemble(map,tot));lcdD(`<b>OK</b> · ${fs.length} arquivo(s) · CRC-32 verificado`);
+  $('#outD').innerHTML='';for(const f of fs){const a=document.createElement('a');a.className='b cy';a.href=URL.createObjectURL(new Blob([f.data]));a.download=f.name;a.textContent='Baixar '+f.name+' ('+fmtB(f.data.length)+')';$('#outD').append(a)}return true}
+ catch(e){lcdD('ERRO: '+esc(e.message));return false}}
+async function decodeAudioBuf(ab){
+ lcdD('DECODIFICANDO ÁUDIO…');spin(true);await new Promise(r=>setTimeout(r,30));
+ const x=ab.getChannelData(0);let pk=0;for(let i=0;i<x.length;i+=97)pk=Math.max(pk,Math.abs(x[i]));$('#vuD').style.width=pk*100+'%';
+ const order=[+$('#profD').value,...AP.keys()].filter((v,i,a)=>a.indexOf(v)==i);
+ for(const pi of order){const p=AP[pi],map=new Map();let tot=0,any=false;
+  for(const sp of [1,1.01,.99,1.02,.98,1.03,.97]){try{const r=scanPackets(audioDecode(x,ab.sampleRate,p,()=>{},sp),map);if(r.tot)tot=r.tot;
+    if(r.ok){any=true;logD(`${p.n.split(' —')[0]} · velocidade ${(sp*100).toFixed(0)}%: ${r.ok} blocos íntegros, ${r.bad} com erro`)}
+    if(tot&&map.size>=tot)break}catch(e){if(sp==1)logD(p.n.split(' —')[0]+': '+e.message);break}
+   await new Promise(r=>setTimeout(r,0))}
+  if(any){spin(false);$('#profD').value=pi;return finish(map,tot)}}
+ spin(false);lcdD('NENHUM SINAL TapeAID RECONHECIDO')}
+function decodeVideo(v){
+ const cv=$('#vcanD'),ctx=cv.getContext('2d',{willReadFrequently:true}),map=new Map();let tot=0,lock=null,done=false;spin(true);
+ const step=()=>{if(done)return;if(v.readyState>=2){ctx.drawImage(v,0,0,640,480);
+   for(const p of lock?[lock]:VP){const f=readFrame(ctx,p);if(f){lock=p;tot=f.tot;if(!map.has(f.idx))map.set(f.idx,f.data);break}}
+   lcdD(lock?`LENDO ${esc(lock.n.split(' —')[0])} · <b>${map.size}</b>/${tot} quadros`:'PROCURANDO QUADROS…');$('#vuD').style.width=tot?map.size/tot*100+'%':'0';
+   if(tot&&map.size==tot){end();return}}
+  if(v.ended){end();return}v.requestVideoFrameCallback?v.requestVideoFrameCallback(step):requestAnimationFrame(step)};
+ const end=()=>{if(done)return;done=true;spin(false);v.pause();if(live){live.getTracks().forEach(t=>t.stop());live=null}finish(map,tot)};
+ v.play().then(step).catch(e=>lcdD('ERRO ao reproduzir vídeo: '+esc(e.message)));return end}
+let endVid=null;
+dropzone($('#dropD'),$('#fileD'),async([f])=>{if(!f)return;$('#logD').textContent='';$('#outD').innerHTML='';logD('Arquivo: '+f.name+' · '+fmtB(f.size));
+ if(mediaD()=='vhs'){const v=$('#vidD');v.srcObject=null;v.src=URL.createObjectURL(f);endVid=decodeVideo(v)}
+ else{try{decodeAudioBuf(await actx().decodeAudioData(await f.arrayBuffer()))}catch(e){lcdD('ERRO: formato de áudio não suportado')}}});
+let mrec=null;
+$('#liveD').onclick=async()=>{$('#logD').textContent='';$('#outD').innerHTML='';
+ try{if(mediaD()=='vhs'){live=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});const v=$('#vidD');v.src='';v.srcObject=live;endVid=decodeVideo(v);logD('Placa de captura/câmera ativa. Dê PLAY no videocassete.')}
+  else{live=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+   const c=actx();c.resume();const an=c.createAnalyser(),s=c.createMediaStreamSource(live);s.connect(an);const buf=new Float32Array(512),ch=[];
+   mrec=new MediaRecorder(live);mrec.ondataavailable=e=>ch.push(e.data);mrec.onstop=async()=>{live.getTracks().forEach(t=>t.stop());live=null;spin(false);
+    try{decodeAudioBuf(await c.decodeAudioData(await new Blob(ch).arrayBuffer()))}catch(e){lcdD('ERRO ao ler captura: '+esc(e.message))}};mrec.start();spin(true);const t0=Date.now();
+   (function tick(){if(!mrec||mrec.state!='recording')return;an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v));$('#vuD').style.width=m*100+'%';lcdD(`● CAPTURANDO <b>${fmtT((Date.now()-t0)/1000)}</b> · dê PLAY no deck`);requestAnimationFrame(tick)})()}}
+ catch(e){lcdD('Sem acesso à entrada de áudio/vídeo. Digitalize a fita e solte o arquivo.');logD(e.message)}};
+$('#stopD').onclick=()=>{if(mrec&&mrec.state=='recording'){mrec.stop();mrec=null}else if(endVid){endVid();endVid=null}};
+
+/* ---------- Ponteiros dos VU */
+for(const k of'ED'){const src=$('#vu'+k),nd=document.querySelector('[data-vu='+k+']');const vuObs=new MutationObserver(()=>nd.style.setProperty('--v',Math.min(100,parseFloat(src.style.width)||0)));vuObs.observe(src,{attributes:true})}
+/* ---------- Capacidade ---------- */
+const TAPES=[['K7 C46',46*60,'k7'],['K7 C60',60*60,'k7'],['K7 C90',90*60,'k7'],['K7 C120',120*60,'k7'],['VHS T-120 SP',120*60,'vhs'],['VHS T-120 EP',360*60,'vhs'],['VHS T-180 SP',180*60,'vhs']];
+function capT(){const r=+$('#ratio').value,red=+$('#redC').value;
+ const head=['Fita',...AP.map(p=>'K7 '+p.n.split(' —')[0]),...VP.map(p=>'VHS '+p.n.split(' —')[0])];
+ $('#capT').innerHTML='<tr>'+head.map(h=>`<th>${esc(h)}</th>`).join('')+'</tr>'+TAPES.map(([n,s,k])=>'<tr><td>'+n+'</td>'+
+  AP.map(p=>`<td class="n">${k=='k7'||k=='vhs'?fmtB(bps(p)/8*(s-2)*PKT/(PKT+9)/red*r):''}</td>`).join('')+
+  VP.map(p=>`<td class="n">${k=='vhs'?fmtB(vRate(p)*(s-3)/red*r*(/EP/.test(n)?.5:1)):'—'}</td>`).join('')+'</tr>').join('')}
+$('#ratio').onchange=$('#redC').onchange=capT;capT();
+}
+</script>
+</body>
+</html>
